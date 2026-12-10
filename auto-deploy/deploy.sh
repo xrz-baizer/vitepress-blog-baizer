@@ -1,115 +1,74 @@
 #!/bin/bash
+set -euo pipefail
 
-# 定义变量
-start_time=$(date +%s)
-REPO_PATH="/Users/xrz/Library/Mobile Documents/com~apple~CloudDocs/KnowledgeRepository"
-BLOG_PATH="/Users/Work/Blog"
+BLOG_PATH=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SOURCE_PATH=${BLOG_SOURCE_DIR:-'/Users/xrz/Library/Mobile Documents/com~apple~CloudDocs/KnowledgeRepository'}
 SYNC_DIRS=("00-TechnicalFile" "01-Essay" "02-Other" "Image")
+BRANCH=production
+COMMIT_MESSAGE=${*:-auto commit}
 
-#REMOTE_SERVER="root@cloudserver"
-REMOTE_SERVER="root@tencentserver"
-#REMOTE_SERVER="root@abroadserver"
-
-#REMOTE_PATH="/app"
-#CONTAINER_NAME="nginxBlog"
-#CONFIGURATION_PATH="/"
-#CONFIGURATION_FILE="nginx.config"
-
-REMOTE_PATH="/caddy/app"
-CONTAINER_NAME="caddyBlog"
-CONFIGURATION_PATH="/caddy"
-CONFIGURATION_FILE="Caddyfile"
-
-
-
-# 默认 Commit 信息
-if [ -z "$1" ]; then
-  COMMIT="auto commit"
-else
-  COMMIT="$1"
+cd "$BLOG_PATH"
+if [[ $(git branch --show-current) != "$BRANCH" ]]; then
+  printf '请切换到 %s 分支后再发布。\n' "$BRANCH" >&2
+  exit 1
 fi
 
-echo "==============================> 同步知识库到Blog项目docs目录中..."
-for DIR in "${SYNC_DIRS[@]}"; do
-  SOURCE_DIR="$REPO_PATH/$DIR"
-  TARGET_DIR="$BLOG_PATH/docs/$DIR"
-
-  if [ -d "$SOURCE_DIR" ]; then
-    rsync -av --delete "$SOURCE_DIR/" "$TARGET_DIR/"
-    if [ $? -ne 0 ]; then
-      echo "$DIR 文件同步失败，请检查！"
-      exit 1
-    fi
-  else
-    echo "源目录 $SOURCE_DIR 不存在，跳过同步。"
+# 先确认所有源目录都可用，避免 iCloud 未挂载时只同步一部分。
+DOC_PATHS=()
+for dir in "${SYNC_DIRS[@]}"; do
+  if [[ ! -d "$SOURCE_PATH/$dir" ]]; then
+    printf '找不到同步源目录：%s\n' "$SOURCE_PATH/$dir" >&2
+    exit 1
   fi
+  DOC_PATHS+=("docs/$dir")
 done
 
-echo "==============================> Download synchronous access data ..."
-scp "$REMOTE_SERVER:/views-counter/views.json" "$BLOG_PATH/views-counter/"
-if [ $? -ne 0 ]; then
-  echo "下载访问数据失败，请检查！（/views-counter/views.json）"
-  exit 1
+for dir in "${SYNC_DIRS[@]}"; do
+  printf '同步 %s\n' "$dir"
+  mkdir -p "docs/$dir"
+  # 先删除旧文件名，确保大小写改名在 Mac 上也能正确同步。
+  rsync -a --delete-before --itemize-changes "$SOURCE_PATH/$dir/" "docs/$dir/"
+done
+
+# Mac 上工作区可能已改名，Git 索引却仍记录旧的大小写。
+if [[ $(git config --bool --get core.ignorecase || true) == true ]]; then
+  node - "${DOC_PATHS[@]}" <<'JS'
+const { execFileSync } = require('node:child_process');
+const { existsSync, readdirSync } = require('node:fs');
+const { join } = require('node:path');
+
+const tracked = execFileSync('git', ['ls-files', '-z', '--', ...process.argv.slice(2)], { encoding: 'utf8' });
+const directoryEntries = new Map();
+const renamed = tracked.split('\0').filter(path => {
+  if (!path || !existsSync(path)) return false;
+
+  let directory = '.';
+  for (const part of path.split('/')) {
+    if (!directoryEntries.has(directory)) {
+      directoryEntries.set(directory, new Set(readdirSync(directory).map(name => name.normalize('NFC'))));
+    }
+    if (!directoryEntries.get(directory).has(part.normalize('NFC'))) return true;
+    directory = join(directory, part);
+  }
+  return false;
+});
+
+if (renamed.length > 0) {
+  execFileSync('git', ['update-index', '--force-remove', '-z', '--stdin'], {
+    input: renamed.join('\0') + '\0',
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+}
+JS
 fi
 
-echo "==============================> 进入Blog项目执行Git提交并推送..."
-cd "$BLOG_PATH" || { echo "无法进入 $BLOG_PATH，请检查路径！"; exit 1; }
-
-git add .
-git commit -m "$COMMIT"
-git push
-if [ $? -ne 0 ]; then
-  echo "Git 提交或推送失败，请检查！"
-  exit 1
+# 提交整个项目的改动，跳过已被 Git 跟踪的 VitePress 本地缓存。
+git add -A -- . ':(top,exclude)docs/.vitepress/cache'
+if git diff --cached --quiet; then
+  printf '没有新的改动需要提交。\n'
+else
+  git commit -m "$COMMIT_MESSAGE"
 fi
 
-
-echo "==============================> 执行'yarn build'构建静态文件..."
-cd "$BLOG_PATH" || { echo "无法进入 $BLOG_PATH，请检查路径！"; exit 1; }
-yarn build
-if [ $? -ne 0 ]; then
-  echo "静态文件构建失败，请检查！"
-  exit 1
-fi
-
-echo "==============================> 压缩静态文件并上传到云服务器 $REMOTE_PATH ..."
-DIST_PATH="$BLOG_PATH/docs/.vitepress/dist"
-ARCHIVE_NAME="dist.tar.gz"
-
-tar -czf "$DIST_PATH/$ARCHIVE_NAME" -C "$DIST_PATH" .
-if [ $? -ne 0 ]; then
-  echo "静态文件压缩失败，请检查！"
-  exit 1
-fi
-
-scp "$DIST_PATH/$ARCHIVE_NAME" "$REMOTE_SERVER:/"
-if [ $? -ne 0 ]; then
-  echo "压缩文件上传失败，请检查！"
-  exit 1
-fi
-echo "文件上传成功！"
-
-echo "==============================> 覆盖更新配置文件 $CONFIGURATION_PATH/$CONFIGURATION_FILE ..."
-scp "$BLOG_PATH/auto-deploy/$CONFIGURATION_FILE" "$REMOTE_SERVER:$CONFIGURATION_PATH"
-if [ $? -ne 0 ]; then
-  echo "$CONTAINER_NAME 覆盖更新配置文件失败，请检查！"
-  exit 1
-fi
-
-echo "==============================> 解压覆盖静态资源并重启 $CONTAINER_NAME 容器..."
-ssh "$REMOTE_SERVER" "tar -xzf /$ARCHIVE_NAME -C /$REMOTE_PATH"
-if [ $? -ne 0 ]; then
-  echo "文件解压失败，请检查！"
-  exit 1
-fi
-ssh "$REMOTE_SERVER" "docker restart $CONTAINER_NAME"
-if [ $? -ne 0 ]; then
-  echo "$CONTAINER_NAME 容器重启失败，请检查！"
-  exit 1
-fi
-
-end_time=$(date +%s)
-elapsed_time=$((end_time - start_time))
-
-echo "==========> 部署完成！执行耗时: $elapsed_time 秒"
-
+printf '正在推送到 origin/%s...\n' "$BRANCH"
+git push origin "$BRANCH"
