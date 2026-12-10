@@ -1,7 +1,3 @@
-import {PageData} from 'vitepress'
-// 动态加载所有 Markdown 文件
-const pages = import.meta.glob('/**/*.md', { eager: true });
-
 type Item = {
     text: string; // 文件名
     link?: string; // html文件路径
@@ -9,42 +5,42 @@ type Item = {
     collapsed?: boolean;
 };
 
-export interface Article extends PageData,Item {
+export interface Article {
+    text: string;
+    link: string;
+    filePath: string;
+    lastUpdated: number;
     lastUpdatedFormat: string;
-    summary: string;
     pinned: boolean;
-    view: number;
 }
 
 /**
  * 读取侧边栏数据，`0-` 开头的文件置顶，再根据更新时间排序
  * @param items
  * @param num
+ * @param articleDates
  */
-export function getRecentArticles(items: Item[],num: number): Article[] {
+export function getRecentArticles(items: Item[], num: number, articleDates: Record<string, number>): Article[] {
     let result: Article[] = [];
     // 获取侧边栏所有路径
-    let paths: any[] = extractLinks(items);
+    const paths = extractLinks(items);
     // 置顶标识符，文件名0-开头的
     let topIdentifier = `0-`
 
     // 转换pageData
     paths.forEach(item => {
         // 将路径中的 .html 替换为 .md
-        let mdPath = item.link.replace(/\.html$/, '.md');
-        if(pages[mdPath]){
-            // 查找匹配的 Markdown 文件
-            let page = pages[mdPath].__pageData;
-            if (page?.lastUpdated) {
-                result.push({
-                    ...page,
-                    ...item,
-                    pinned: item.text.startsWith(topIdentifier) ?  true : false,
-                    text: item.text,
-                    lastUpdatedFormat: formatTimestamp(page.lastUpdated) //日期重新格式化
-                });
-            }
-        }
+        const filePath = item.link.slice(1).replace(/\.html$/, '.md');
+        const lastUpdated = articleDates[filePath];
+        if (!lastUpdated) return;
+
+        result.push({
+            ...item,
+            filePath,
+            lastUpdated,
+            pinned: item.text.startsWith(topIdentifier),
+            lastUpdatedFormat: formatTimestamp(lastUpdated)
+        });
     })
 
     // // 排序：根据 lastUpdated 时间戳降序排列
@@ -74,8 +70,8 @@ export function getRecentArticles(items: Item[],num: number): Article[] {
     // 提取前num条
     return result.slice(0, num);
 }
-export function extractLinks(items: Item[]): Item[] {
-    let result: Item[] = [];
+export function extractLinks(items: Item[]): { text: string; link: string }[] {
+    let result: { text: string; link: string }[] = [];
 
     items.forEach(item => {
         if (item.link) {

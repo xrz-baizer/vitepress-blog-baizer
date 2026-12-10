@@ -1,4 +1,6 @@
-OZ.CSS3 = {
+import OZ from './oz.js';
+
+export default {
 	_prefixCache: {},
 	getProperty: function(property) {
 		var prefix = this.getPrefix(this._normalize(property));

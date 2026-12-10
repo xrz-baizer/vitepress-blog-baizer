@@ -1,5 +1,5 @@
 // https://vitepress.dev/guide/custom-theme
-import { h,onMounted, watch, nextTick } from 'vue'
+import { defineAsyncComponent, h,onMounted, watch, nextTick } from 'vue'
 import type { Theme } from 'vitepress'
 import {useData, useRoute} from 'vitepress';
 import mediumZoom from 'medium-zoom';
@@ -8,7 +8,6 @@ import { useSidebar } from 'vitepress/theme'
 import './style.css'
 import './custom/custom.css'
 import { formatTimestamp,recordView,fetchViews } from './custom/function.js'
-import Category from './custom/Category.vue'
 import ConvertWordComponent from './tool/ConvertWordComponent.vue'
 import AudioLyricPlayer from './tool/AudioLyricPlayer.vue'
 import SelectWordComponent from './tool/SelectWordComponent.vue'
@@ -17,6 +16,7 @@ import Breadcrumb from './custom/Breadcrumb.vue'
 
 import giscusTalk from 'vitepress-plugin-comment-with-giscus';
 
+const Category = defineAsyncComponent(() => import('./custom/Category.vue'))
 
 export default {
   extends: DefaultTheme,

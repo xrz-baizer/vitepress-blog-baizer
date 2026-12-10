@@ -1,10 +1,6 @@
-Array.prototype.clone = function() {
-	return this.slice(0);
-}
-
-Array.prototype.random = function() {
-	return this[Math.floor(Math.random()*this.length)];
-}
+import OZ from './oz.js';
+import CSS3 from './css3.oz.js';
+import Quaternion from './quaternion.js';
 
 // Safari/移动端兼容：强制设置webkit前缀的辅助函数
 var setTransformStyle = function(node, property, value) {
@@ -25,8 +21,8 @@ var setTransformStyle = function(node, property, value) {
 		node.style.webkitTransition = value;
 		node.style.transition = value;
 	} else {
-		// 其他属性使用OZ.CSS3
-		OZ.CSS3.set(node, property, value);
+		// 其他属性由 CSS3 处理
+		CSS3.set(node, property, value);
 	}
 }
 
@@ -50,7 +46,7 @@ Face.prototype.init = function(cube, type) {
 	this._type = type;
 	this._color = null;
 	this._node = OZ.DOM.elm("div", {className:"face face"+type, width:Face.SIZE+"px", height:Face.SIZE+"px", position:"absolute", left:"0px", top:"0px"});
-	OZ.CSS3.set(this._node, "box-sizing", "border-box");
+	CSS3.set(this._node, "box-sizing", "border-box");
 	setTransformStyle(this._node, "transform-style", "preserve-3d");
 	setTransformStyle(this._node, "backface-visibility", "hidden");
 
@@ -197,7 +193,7 @@ Cube.prototype._update = function() {
 
 	var hasRotation = !!this._rotation;
 	if (this._lastRotationState !== hasRotation) {
-		var prop = OZ.CSS3.getProperty("transform");
+		var prop = CSS3.getProperty("transform");
 		var val = hasRotation ? prop + " 300ms" : "";
 		setTransformStyle(this._node, "transition", val);
 		this._lastRotationState = hasRotation;
@@ -220,16 +216,12 @@ Cube.prototype.getFaces = function() {
 
 var Rubik = OZ.Class();
 Rubik.SIZE = 3;
-Rubik.prototype.init = function() {
+Rubik.prototype.init = function(container) {
 	this._cubes = [];
-	this._faces = [];
-	this._faceNodes = [];
-	this._faceMap = new Map();
-	this._interval = null;
-	this._autorotatePaused = false;
-	this._formulaQueue = [];
-	this._isExecutingFormula = false;
-	this._formulaInterval = null;
+	this._animationFrame = null;
+	this._formulaTimer = null;
+	this._transitionEvents = new Set();
+	this._animate = this._autorotate.bind(this);
 
 	// 打乱公式 - 12步打乱（10秒完成，800ms/步）
 	this._scrambleFormula = [
@@ -239,22 +231,26 @@ Rubik.prototype.init = function() {
 
 	this._rotation = Quaternion.fromRotation([1, 0, 0], -35).multiply(Quaternion.fromRotation([0, 1, 0], 45));
 	this._autoRotationIncrement = Quaternion.fromRotation([1, 1, 0], 0.3);
-	this._node = OZ.DOM.elm("div", {position:"absolute", left:"50%", top:"55%", width:"0px", height:"0px"});
-	// 创建时就隐藏节点，避免在被移动到容器前出现黑影
-	this._node.style.visibility = "hidden";
-	document.body.appendChild(this._node);
-
-	// OZ.CSS3.set(document.body, "perspective", "460px");
+	this._node = OZ.DOM.elm("div", {position:"absolute", left:"50%", top:"50%", width:"0px", height:"0px"});
 	setTransformStyle(this._node, "transform-style", "preserve-3d");
+	setTransformStyle(this._node, "backface-visibility", "hidden");
 
 	this._build();
 	this._update();
+	container.appendChild(this._node);
 
-	this._autorotatePaused = false;
-	this._autorotate();
+	this._animationFrame = window.requestAnimationFrame(this._animate);
 
 	// 启动公式循环：打乱 -> 还原 -> 打乱 -> 还原...
 	this._startFormulaLoop();
+}
+
+Rubik.prototype.destroy = function() {
+	window.cancelAnimationFrame(this._animationFrame);
+	window.clearTimeout(this._formulaTimer);
+	this._transitionEvents.forEach(id => OZ.Event.remove(id));
+	this._transitionEvents.clear();
+	this._node.remove();
 }
 
 // 解析魔方公式并执行
@@ -287,12 +283,16 @@ Rubik.prototype._reverseFormula = function(formula) {
 	return reversed;
 }
 
+Rubik.prototype._scheduleFormulaStep = function(callback, delay) {
+	this._formulaTimer = window.setTimeout(callback, delay);
+}
+
 // 启动公式循环
 Rubik.prototype._startFormulaLoop = function() {
 	var self = this;
 
 	// 默认是还原状态，等待1.5秒后开始打乱
-	setTimeout(function() {
+	this._scheduleFormulaStep(function() {
 		self._scrambleAndSolveLoop();
 	}, 1500);
 }
@@ -304,13 +304,13 @@ Rubik.prototype._scrambleAndSolveLoop = function() {
 	// 执行打乱（10秒）
 	self._executeFormula(self._scrambleFormula, function() {
 		// 打乱完成后，等待0.5秒，然后执行还原
-		setTimeout(function() {
+		self._scheduleFormulaStep(function() {
 			var solveFormula = self._reverseFormula(self._scrambleFormula);
 
 			// 执行还原（10秒）
 			self._executeFormula(solveFormula, function() {
 				// 还原完成后，等待1.5秒，然后重新打乱
-				setTimeout(function() {
+				self._scheduleFormulaStep(function() {
 					self._scrambleAndSolveLoop();
 				}, 1500);
 			});
@@ -333,17 +333,16 @@ Rubik.prototype._executeFormula = function(formula, callback) {
 		self._parseFormula(formula[index]);
 		index++;
 
-		setTimeout(executeNextMove, stepDelay);
+		self._scheduleFormulaStep(executeNextMove, stepDelay);
 	}
 
 	executeNextMove();
 }
 
 Rubik.prototype._autorotate = function() {
-	if (this._autorotatePaused) { return; }
 	this._rotation = this._rotation.multiply(this._autoRotationIncrement);
 	this._update();
-	window.requestAnimationFrame(this._autorotate.bind(this));
+	this._animationFrame = window.requestAnimationFrame(this._animate);
 }
 
 
@@ -381,7 +380,7 @@ Rubik.prototype._rotateZ = function(dir, layer) {
 Rubik.prototype._rotateCubes = function(cubes, rotation) {
 	var suffixes = ["X", "Y", ""];
 
-	var prefix = OZ.CSS3.getPrefix("transition");
+	var prefix = CSS3.getPrefix("transition");
 	if (prefix === null) {
 		this._finalizeRotation(cubes, rotation);
 	} else {
@@ -390,9 +389,11 @@ Rubik.prototype._rotateCubes = function(cubes, rotation) {
 			if (transitionEnded) { return; }
 			transitionEnded = true;
 			OZ.Event.remove(eventId);
+			this._transitionEvents.delete(eventId);
 			this._finalizeRotation(cubes, rotation);
 		}
 		var eventId = OZ.Event.add(cubes[0].getNode(), "webkitTransitionEnd transitionend MSTransitionEnd oTransitionEnd", cb.bind(this));
+		this._transitionEvents.add(eventId);
 
 		var str = "";
 		for (var i=0;i<3;i++) {
@@ -454,3 +455,5 @@ Rubik.prototype._build = function() {
 	}
 
 }
+
+export default Rubik;

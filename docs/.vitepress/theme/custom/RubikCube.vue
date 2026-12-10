@@ -1,6 +1,8 @@
 <template>
   <div class="rubik-cube-wrapper">
-    <div id="rubik-container" ref="containerRef"></div>
+    <div id="rubik-container" class="theme-4">
+      <div ref="containerRef" class="rubik-scale-wrapper"></div>
+    </div>
   </div>
 </template>
 
@@ -8,165 +10,23 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 
 const containerRef = ref<HTMLElement | null>(null)
-let rubikInstance: any = null
-let scriptsLoaded = false
-
-// 动态加载脚本
-const loadScript = (src: string): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    // 检查是否已经加载过
-    const existingScript = document.querySelector(`script[src="${src}"]`)
-    if (existingScript) {
-      resolve()
-      return
-    }
-
-    const script = document.createElement('script')
-    script.src = src
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error(`Failed to load script: ${src}`))
-    document.head.appendChild(script)
-  })
-}
-
-// 加载样式
-const loadStyle = (href: string): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    const existingLink = document.querySelector(`link[href="${href}"]`)
-    if (existingLink) {
-      resolve()
-      return
-    }
-
-    const link = document.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = href
-    link.onload = () => resolve()
-    link.onerror = () => reject(new Error(`Failed to load style: ${href}`))
-    document.head.appendChild(link)
-  })
-}
+let rubik: { destroy(): void } | undefined
+let unmounted = false
 
 onMounted(async () => {
-  if (scriptsLoaded) {
-    initRubik()
-    return
-  }
-
   try {
-    // 按顺序加载脚本
-    await loadScript('/RubikCube/js/oz.js')
-    await loadScript('/RubikCube/js/css3.oz.js')
-    await loadScript('/RubikCube/js/quaternion.js')
-    await loadScript('/RubikCube/js/rubik-fixed.js') 
+    const { default: Rubik } = await import('./rubik/rubik.js')
+    if (unmounted || !containerRef.value) return
 
-    scriptsLoaded = true
-
-    // 等待一下确保脚本完全初始化
-    setTimeout(() => {
-      initRubik()
-    }, 100)
+    rubik = new Rubik(containerRef.value)
   } catch (error) {
-    console.error('Failed to load Rubik Cube scripts:', error)
+    if (!unmounted) console.error('Failed to load the Rubik cube:', error)
   }
 })
 
-const initRubik = () => {
-  // @ts-ignore
-  if (typeof Rubik === 'undefined' || typeof OZ === 'undefined') {
-    console.error('Rubik or OZ is not defined')
-    return
-  }
-
-  const container = containerRef.value
-  if (!container) return
-
-  container.classList.add('theme-4')
-
-  // 移除 body 上的 perspective,因为我们在 CSS 中已经设置了
-  document.body.style.perspective = ''
-
-  // 创建魔方实例(会自动添加到body，节点创建时已被设置为hidden)
-  // @ts-ignore
-  rubikInstance = new Rubik()
-
-  // 等待DOM更新后移动节点到容器
-  setTimeout(() => {
-    // 获取魔方节点（应该是body的最后一个子节点）
-    const cubeNode = document.body.children[document.body.children.length - 1] as HTMLElement
-
-    // 验证这是魔方节点(检查是否有position:absolute样式)
-    if (cubeNode && cubeNode.style && cubeNode.style.position === 'absolute') {
-      // 创建一个wrapper来隔离scale和preserve-3d（移动端关键修复）
-      const scaleWrapper = document.createElement('div')
-      scaleWrapper.className = 'rubik-scale-wrapper'
-      scaleWrapper.style.position = 'relative'
-      scaleWrapper.style.width = '100%'
-      scaleWrapper.style.height = '100%'
-      scaleWrapper.style.webkitTransformStyle = 'preserve-3d'
-      scaleWrapper.style.transformStyle = 'preserve-3d'
-      // Safari fix: 强制GPU加速
-      scaleWrapper.style.webkitBackfaceVisibility = 'hidden'
-      scaleWrapper.style.backfaceVisibility = 'hidden'
-
-      // 将wrapper添加到容器中
-      container.appendChild(scaleWrapper)
-
-      // 将魔方节点移动到wrapper中（而不是直接到container）
-      scaleWrapper.appendChild(cubeNode)
-
-      // 重置魔方节点的定位,使其在容器内居中
-      cubeNode.style.position = 'absolute'
-      cubeNode.style.left = '50%'
-      cubeNode.style.top = '50%'
-
-      // Safari/移动端关键修复：在移动节点后，必须重新强制设置所有3D属性
-      cubeNode.style.webkitTransformStyle = 'preserve-3d'
-      cubeNode.style.transformStyle = 'preserve-3d'
-      cubeNode.style.webkitBackfaceVisibility = 'hidden'
-      cubeNode.style.backfaceVisibility = 'hidden'
-
-      // 获取当前transform值并重新应用（Safari/移动端必需：触发3D上下文重建）
-      const currentTransform = cubeNode.style.transform || cubeNode.style.webkitTransform
-      if (currentTransform) {
-        // 清空transform
-        cubeNode.style.webkitTransform = ''
-        cubeNode.style.transform = ''
-        // 强制浏览器重排
-        void cubeNode.offsetHeight
-        // 重新应用transform（这一步对Safari/移动端的3D效果至关重要）
-        cubeNode.style.webkitTransform = currentTransform
-        cubeNode.style.transform = currentTransform
-      }
-
-      // 确保所有子元素也设置3D（深度遍历所有后代）
-      const allChildren = cubeNode.querySelectorAll('*')
-      allChildren.forEach((child: any) => {
-        child.style.webkitTransformStyle = 'preserve-3d'
-        child.style.transformStyle = 'preserve-3d'
-        child.style.webkitBackfaceVisibility = 'hidden'
-        child.style.backfaceVisibility = 'hidden'
-      })
-
-      // 显示节点（节点在rubik-fixed.js中创建时已被设置为hidden）
-      cubeNode.style.visibility = 'visible'
-    }
-  }, 50)
-}
-
 onBeforeUnmount(() => {
-  // 清理魔方实例（清理整个scale-wrapper）
-  if (rubikInstance && containerRef.value) {
-    const scaleWrapper = containerRef.value.querySelector('.rubik-scale-wrapper')
-    if (scaleWrapper) {
-      scaleWrapper.remove()
-    }
-  }
-
-  // 移除主题类
-  if (containerRef.value) {
-    containerRef.value.classList.remove('theme-4')
-  }
+  unmounted = true
+  rubik?.destroy()
 })
 </script>
 
@@ -197,9 +57,16 @@ onBeforeUnmount(() => {
   overflow: visible; /* Safari fix: prevent flattening */
 }
 
-/* scale wrapper - PC端缩放 */
-.rubik-cube-wrapper :deep(.rubik-scale-wrapper) {
+/* 缩放与透视分层，保留移动端的 3D 效果 */
+.rubik-scale-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
   pointer-events: auto;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   -webkit-transform: scale(0.85);
   transform: scale(0.85);
   -webkit-transform-origin: center center;
@@ -223,7 +90,7 @@ onBeforeUnmount(() => {
     height: 350px;
   }
 
-  .rubik-cube-wrapper :deep(.rubik-scale-wrapper) {
+  .rubik-scale-wrapper {
     -webkit-transform: scale(0.7);
     transform: scale(0.7);
   }
@@ -237,7 +104,7 @@ onBeforeUnmount(() => {
     margin-top: 20px;
   }
 
-  .rubik-cube-wrapper :deep(.rubik-scale-wrapper) {
+  .rubik-scale-wrapper {
     -webkit-transform: scale(0.35);
     transform: scale(0.35);
   }
@@ -248,7 +115,7 @@ onBeforeUnmount(() => {
     height: 80px;
   }
 
-  .rubik-cube-wrapper :deep(.rubik-scale-wrapper) {
+  .rubik-scale-wrapper {
     -webkit-transform: scale(0.23);
     transform: scale(0.23);
   }

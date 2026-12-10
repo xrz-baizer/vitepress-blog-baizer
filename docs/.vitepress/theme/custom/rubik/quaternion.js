@@ -1,3 +1,5 @@
+import OZ from './oz.js';
+
 var Quaternion = OZ.Class();
 
 Quaternion.fromRotation = function(axis, angle) {
@@ -78,3 +80,5 @@ Quaternion.prototype.toRotations = function() {
 	
 	return "rotateX(" + x.toFixed(10) + "deg) rotateY(" + y.toFixed(10) + "deg) rotate(" + z.toFixed(10) + "deg)";
 }
+
+export default Quaternion;

@@ -40,14 +40,15 @@
 import { onMounted, watch, ref, computed, onUnmounted } from 'vue';
 import { useData } from 'vitepress';
 import { useSidebar } from 'vitepress/theme';
-import { getRecentArticles, Article, fetchViews } from './function.ts';
+import { getRecentArticles, type Article, fetchViews } from './function.ts';
+import { data as articleDates } from './articleDates.data.mts';
 import { articlesMap } from '../../../public/articles.js';
 
 const containerRef = ref(null);
 const loading = ref(false);
 const pageSize = 8; // 每页显示数量
 const currentIndex = ref(0);
-const displayedArticles = ref<Article[]>([]);
+const displayedArticles = ref<(Article & { summary: string; view: number | string })[]>([]);
 const viewsMap = ref(new Map());
 let isLoading = false;
 
@@ -58,7 +59,7 @@ function getArticleSummary(path) {
 const { sidebar } = useSidebar();
 const { theme } = useData();
 const viewsCounterEnabled = theme.value.viewsCounterEnabled === true;
-const articles: Article[] = getRecentArticles(sidebar.value, -1);
+const articles = getRecentArticles(sidebar.value, -1, articleDates);
 
 const isAllLoaded = computed(() => {
     return displayedArticles.value.length >= articles.length;
