@@ -54,6 +54,7 @@ export default {
     const route = useRoute();
     const sidebar = useSidebar();
     const {page,theme,frontmatter} = useData();
+    const viewsCounterEnabled = theme.value.viewsCounterEnabled === true;
 
     // // 动态获取主题中的配置 '/00-TechnicalFile/', '/01-Essay/', '/02-Other/'
     // const indexPagePaths = theme.value.nav.map(item => item.link);
@@ -77,6 +78,8 @@ export default {
         }
 
         h1Element.insertAdjacentElement('afterend', updateTimeDiv)
+
+        if (!viewsCounterEnabled) return;
 
         //加载浏览量
         const view = fetchViews(route.path);
@@ -283,7 +286,7 @@ export default {
       toggleAsideVisibility();
       addUpdateTimeDiv();
       initZoom();
-      recordView(route.path); // 记录当前页面的访问量
+      if (viewsCounterEnabled) recordView(route.path);
       setupSidebarListener();
       restoreSidebarState();
       // updateSidebarVisibility();
@@ -296,7 +299,7 @@ export default {
             initZoom();
             addUpdateTimeDiv();
             toggleAsideVisibility();
-            recordView(route.path);
+            if (viewsCounterEnabled) recordView(route.path);
             restoreSidebarState();
           });
         }

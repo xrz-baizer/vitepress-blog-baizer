@@ -14,6 +14,7 @@ export default defineConfig({
   // head: [['link', { rel: "icon", type: "image/png", sizes: "72x72", href: "/xrz.png"}]],
   appearance: false,  // 放弃暗黑模式
   themeConfig: {
+    viewsCounterEnabled: false, // 浏览量后端恢复后可重新启用
 
     // logo: '/xrz.png',
     // logo: '/魔方.svg',

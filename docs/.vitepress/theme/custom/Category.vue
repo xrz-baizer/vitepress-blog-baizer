@@ -12,7 +12,7 @@
                             <Badge type="tip" v-if="article.pinned">Pinned</Badge>
                         </span>
                     </div>
-                    <span class="category-view">{{ article.view }}</span>
+                    <span v-if="viewsCounterEnabled" class="category-view">{{ article.view }}</span>
                     <span class="category-pc">Last Updated: {{ article.lastUpdatedFormat }}</span>
                 </div>
                 <p class="describe" v-html="article.summary"></p>
@@ -38,6 +38,7 @@
 
 <script lang="ts" setup>
 import { onMounted, watch, ref, computed, onUnmounted } from 'vue';
+import { useData } from 'vitepress';
 import { useSidebar } from 'vitepress/theme';
 import { getRecentArticles, Article, fetchViews } from './function.ts';
 import { articlesMap } from '../../../public/articles.js';
@@ -55,6 +56,8 @@ function getArticleSummary(path) {
 }
 
 const { sidebar } = useSidebar();
+const { theme } = useData();
+const viewsCounterEnabled = theme.value.viewsCounterEnabled === true;
 const articles: Article[] = getRecentArticles(sidebar.value, -1);
 
 const isAllLoaded = computed(() => {
@@ -71,8 +74,7 @@ const checkDevice = () => {
 
 // 修改视图加载函数
 const loadViews = async (newArticles: Article[]) => {
-    // 如果是移动设备，直接返回，不加载浏览量
-    if (isMobile.value) return;
+    if (!viewsCounterEnabled || isMobile.value) return;
 
     const promises = newArticles.map(async (article) => {
         if (!viewsMap.value.has(article.link)) {
