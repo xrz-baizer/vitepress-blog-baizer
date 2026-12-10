@@ -2,9 +2,11 @@
     <div class="article-container" ref="containerRef">
         <!-- 使用transition-group添加文章列表动画 -->
         <transition-group name="article-fade" tag="div">
+            <!-- 直接打开静态文章 HTML，避免等待客户端路由加载正文脚本 -->
             <a v-for="(article, index) in displayedArticles" 
                :key="article.link" 
                :href="article.link"
+               target="_self"
                class="post-list">
                 <div class="post-header">
                     <div class="post-title">
