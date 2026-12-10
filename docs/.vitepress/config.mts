@@ -74,6 +74,7 @@ export default defineConfig({
   },
   ignoreDeadLinks: true, // When set to true, VitePress will not fail builds due to dead links.
   vite: {
+    assetsInclude: ['**/*.PNG'],
     // 当 Vite 构建项目时，会自动加载并执行这些插件
     plugins: [
       AutoSidebar({ // 自动生成侧边栏 https://github.com/QC2168/vite-plugin-vitepress-auto-sidebar
