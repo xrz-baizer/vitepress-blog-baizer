@@ -106,6 +106,39 @@
 
 }
 
+@media (max-width: 767px) {
+    .VPHome .VPHero {
+        padding-bottom: 0 !important;
+    }
+
+    .VPHome .VPHero .image {
+        order: 3;
+        margin: 0;
+    }
+
+    .VPHome .VPHero .image-container {
+        width: 100%;
+        height: 40px;
+    }
+
+    .VPHome .VPHero .image-bg {
+        width: min(100%, 275px);
+        height: 205px;
+        border-radius: 0;
+        background-image:
+            radial-gradient(ellipse 50% 55% at 39% 44%, var(--rainbow-next) 12%, transparent 78%),
+            radial-gradient(ellipse 50% 55% at 61% 56%, var(--rainbow-prev) 12%, transparent 78%);
+        filter: blur(55px);
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
+    .VPHome .VPHomeFeatures {
+        position: relative;
+        z-index: 2;
+    }
+}
+
 /* 640px以下生效 */
 @media (max-width: 640px) {
 
@@ -117,31 +150,9 @@
     /*--vp-home-hero-image-filter: blur(80px);*/
     .VPHero{
         padding-top: 30px !important;
-        padding-bottom: 20px !important;
         /*background-image: var(--vp-home-hero-image-background-image);*/
         /*filter: blur(30px);*/
     }
-    .VPHero .container{
-        flex-direction: column-reverse;
-    }
-
-    /* image-container让内容上下排列 */
-    .VPHero .image-container{
-        display: flex !important;
-        flex-direction: column !important;
-        height: 300px;
-    }
-    .VPHero .image-bg{
-        top:-24%;
-    }
-
-    .VPHero .image{
-        margin: -34px -24px -150px;
-    }
-    .rubik-cube-wrapper{
-        margin-top: 50px!important;
-    }
-
     .LastUpdated {
         /*display: none;*/
         /*margin-bottom: 0px;*/

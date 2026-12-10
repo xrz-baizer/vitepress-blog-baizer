@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "markdown-it-task-lists": "^2.1.1",
+    "three": "^0.187.0",
     "vite-plugin-vitepress-auto-sidebar": "^1.7.0"
   }
 }

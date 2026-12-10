@@ -13,6 +13,7 @@ import AudioLyricPlayer from './tool/AudioLyricPlayer.vue'
 import SelectWordComponent from './tool/SelectWordComponent.vue'
 import RubikCube from './custom/RubikCube.vue'
 import Breadcrumb from './custom/Breadcrumb.vue'
+import HomeFeaturedWork from './custom/HomeFeaturedWork.vue'
 
 import giscusTalk from 'vitepress-plugin-comment-with-giscus';
 
@@ -28,7 +29,8 @@ export default {
       // 'aside-outline-before': () => h(Breadcrumb),
       'aside-top': () => h(Breadcrumb),
       // 'aside-top': () => h(Update)
-      'home-hero-image': () => h(RubikCube)
+      'home-hero-image': () => h(RubikCube),
+      'home-features-after': () => h(HomeFeaturedWork)
     })
   },
 

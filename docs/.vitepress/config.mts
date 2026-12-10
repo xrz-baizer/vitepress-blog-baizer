@@ -51,10 +51,6 @@ export default defineConfig({
     //     hour12: false,
     //   }
     // },
-
-    footer: { // 页脚版权信息（仅需在首页下展示即可）
-      message: 'Copyright © 2025 Baizer | All Rights Reserved'
-    }
   },
   lastUpdated: true,  //显示最后更新时间
   markdown: {
