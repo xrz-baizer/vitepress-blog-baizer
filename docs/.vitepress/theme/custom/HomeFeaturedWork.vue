@@ -23,13 +23,17 @@ const screenshotDialog = ref<HTMLDialogElement | null>(null)
               decoding="async"
             />
             <div>
-              <h3 class="app-name">UltraEnglish</h3>
+              <div class="app-title-row">
+                <h3 class="app-name">UltraEnglish</h3>
+                <a class="app-link" href="https://ultraenglish.xurongze.cn" aria-label="查看官网（UltraEnglish）">
+                  查看官网 <span class="app-link-arrow" aria-hidden="true">↗</span>
+                </a>
+              </div>
               <p class="app-platform">macOS 英语学习应用</p>
             </div>
           </div>
           <p class="app-description">
             英语长句跟不上？选一小段，反复听、反复跟读。支持文字转成音频，<span class="app-feature">单词本拼写练习。</span>
-            <a class="app-link" href="https://ultraenglish.xurongze.cn">查看官网</a>
           </p>
         </div>
         <button
@@ -90,15 +94,16 @@ const screenshotDialog = ref<HTMLDialogElement | null>(null)
 }
 
 .work-card {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 18px 30px;
   overflow: hidden;
-  border: 1px solid var(--vp-c-divider);
   border-radius: 16px;
   background: var(--vp-c-bg);
-  box-shadow: 0 3px 18px rgb(0 0 0 / 5%);
+  box-shadow: 0 0 10px rgb(0 0 0 / 7.5%);
 }
 
 .work-info {
@@ -116,6 +121,13 @@ const screenshotDialog = ref<HTMLDialogElement | null>(null)
 
 .app-icon {
   flex: none;
+}
+
+.app-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .app-name {
@@ -145,18 +157,39 @@ const screenshotDialog = ref<HTMLDialogElement | null>(null)
 }
 
 .app-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #e9f4ee;
   color: #21604e;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-size: 16px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
+.app-link-arrow {
+  font-size: 0.85em;
+}
+
+/* Extend the link across the card, below the screenshot button. */
+.app-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  cursor: pointer;
+}
+
 .app-link:focus-visible {
-  outline: 2px solid #21604e;
+  outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 3px;
 }
 
 .screenshot-trigger {
+  position: relative;
+  z-index: 1;
   place-self: center;
   width: 100%;
   max-width: 240px;
@@ -241,6 +274,16 @@ const screenshotDialog = ref<HTMLDialogElement | null>(null)
 
   .app-name {
     font-size: 18px;
+  }
+
+  .app-title-row {
+    column-gap: 6px;
+  }
+
+  .app-link {
+    min-height: 30px;
+    padding-inline: 5px;
+    font-size: 15px;
   }
 }
 
