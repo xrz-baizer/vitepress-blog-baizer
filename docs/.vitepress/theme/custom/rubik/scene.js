@@ -28,8 +28,8 @@ const faces = {
 const scramble = ['R', 'U', "R'", 'F', 'D', "F'", 'L', "U'", "L'", 'B', "D'", "B'"]
 const solve = [...scramble].reverse().map(move => move.endsWith("'") ? move[0] : move + "'")
 const sequence = [...scramble, ...solve]
-const stepDuration = 800
-const turnDuration = 440
+const stepDuration = 600
+const turnDuration = 600
 
 function createGlassMaterial(color, inner = false) {
   const tile = document.createElement('canvas')
@@ -138,7 +138,7 @@ export function createRubikScene(canvas, setReady) {
       if (progress === 1) finishTurn()
     }
 
-    if (remaining <= 0) {
+    if (!turn && remaining <= 0) {
       turn = startTurn(sequence[step])
       step = (step + 1) % sequence.length
       const pause = step === 0 ? 1500 : step === scramble.length ? 500 : 0

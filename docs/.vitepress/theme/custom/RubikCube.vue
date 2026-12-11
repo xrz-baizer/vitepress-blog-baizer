@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(100%, 460px);
+  width: min(128%, 1200px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   background: center / contain no-repeat url('./rubik/cube-preview.png');

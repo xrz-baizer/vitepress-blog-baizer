@@ -132,11 +132,6 @@
         opacity: 0.5;
         pointer-events: none;
     }
-
-    .VPHome .VPHomeFeatures {
-        position: relative;
-        z-index: 2;
-    }
 }
 
 /* 640px以下生效 */
@@ -276,6 +271,11 @@ body.no-sidebar .content {
 }
 
 /* 首页功能块 */
+.VPHome .VPHomeFeatures {
+    position: relative;
+    z-index: 2;
+}
+
 .VPFeatures{
     /*padding-top: 24px !important;*/
     padding-bottom: 10px !important;
